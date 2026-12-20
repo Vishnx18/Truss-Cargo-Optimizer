@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Truss Cargo Optimizer • 3D truss lab</title>
+<style>*{box-sizing:border-box}
+body{margin:0;color:#132f40;background:#eef3f6;font:14px/1.5 system-ui,sans-serif}
+header,.logo,.actions,.top,.foot,.legend,.pair{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{padding:18px 4%;background:white;border-bottom:1px solid #d2dfe5;flex-wrap:wrap}
+b{font-size:18px;letter-spacing:-.6px}.logo{color:#087872}.logo b{color:#102c40}
+small{font:700 11px/1.6 ui-monospace,monospace;letter-spacing:1.2px;color:#48707e;display:block}
+button,select,textarea{font:inherit;border:1px solid #ccd9df;border-radius:7px;background:#fff;padding:8px 12px;color:inherit;cursor:pointer}
+button:hover{border-color:#05a794}#edit,#apply{color:white;background:#066d69;border-color:#066d69}
+.actions{flex-wrap:wrap;justify-content:start;gap:6px;font-weight:600;font-size:13px}
+main{max-width:1580px;margin:24px auto;padding:0 4%;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px}
+.stage,aside,#metrics{border-radius:16px;overflow:hidden}
+.stage{background:radial-gradient(ellipse at 48% 50%,#193a50,#0a1d30 80%);position:relative;min-height:520px;color:#fff}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.top,.foot,.legend{position:absolute;left:24px;right:24px;z-index:1;pointer-events:none}
+.top{top:23px;align-items:start}.top small{color:#66ded0}.top span,.foot{font-size:12px;color:#b4cddd}
+h1{margin:4px 0 0;font-size:clamp(19px,2vw,28px);letter-spacing:-.7px}
+#reset{background:#132d42;border-color:#496273;pointer-events:auto;font-size:12px}
+.foot{bottom:18px}.legend{bottom:52px;justify-content:center;font:12px monospace}
+i{height:6px;border-radius:4px;width:34%;background:linear-gradient(90deg,#389aff,#dbe5ec,#ff8254)}
+aside,#metrics{background:white;border:1px solid #d8e3e9;padding:22px}aside small{color:#087872}
+label{display:block;margin:13px 0 5px;font-weight:550;font-size:13px}
+output{float:right;font:600 14px monospace;color:#067870}
+select,input[type=range]{width:100%}input{accent-color:#057c76;margin:0;vertical-align:middle}hr{border:0;border-top:1px solid #deeaef;margin:20px 0}
+.pair{font-size:13px;color:#475f6e;margin-top:8px}
+strong{font-family:ui-monospace,monospace;color:#163446}
+#metrics,.notes{grid-column:1/-1}#metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+#metrics div{border-left:3px solid #3cb7aa;padding-left:14px}
+#metrics strong{font-size:clamp(18px,2vw,26px);letter-spacing:-1px}em{font-style:normal;color:#637b8b;font-size:13px}
+.notes{font-size:13px;color:#4b697b}.notes p{margin:4px 0}#health{color:#05695e;font-weight:650}
+dialog{width:min(720px,96%);color:inherit;border:none;border-radius:16px}dialog::backdrop{background:#0b243acc}
+textarea{width:100%;height:48vh;cursor:text;font:14px/1.45 monospace}
+#error{color:#ab3714;margin:8px 0}
+@media(max-width:850px){
+main{grid-template-columns:1fr;margin-top:14px;gap:12px}.stage{min-height:430px}
+#metrics{grid-row:2;grid-template-columns:1fr 1fr;padding:14px}.top,.foot,.legend{left:14px;right:14px}
+.foot span:first-child{display:none}.legend{font-size:10px;bottom:44px}header{padding:12px 4%}
+.actions button{padding:6px;font-size:12px}#reset{padding:6px}.top{top:14px}.top span{font-size:11px}
+}
+#cargo,#replay{color:white;background:#066d69}
+#study{padding:24px;max-height:92vh}#study h2{margin:5px 0}
+#summary{background:#e2f4f1;padding:10px;color:#075e58;font-weight:650}
+#allocation{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+#allocation div{padding:7px;background:#edf3f6;border-radius:6px;font-size:12px}
+#allocation meter{display:block;width:100%}
+button:disabled{opacity:.48;cursor:default}
+@media(max-width:530px){#allocation{grid-template-columns:1fr 1fr}#study{padding:14px}}
+</style>
+<header><div class="logo"><svg viewBox="0 0 36 36" width="36" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10 18 2 33 10 33 26 18 34 3 26Z M3 10 18 18 33 10 18 34 3 10M18 18V34M3 26 18 2 33 26"/></svg>
+<div><b>Truss Cargo Optimizer</b><small>LINEAR STATICS &nbsp; / &nbsp; DAY 002</small></div></div>
+<div class="actions"><button id="cargo">Cargo study</button><button id="edit">Edit model</button><button id="json">JSON ↓</button><button id="csv">Members CSV ↓</button><button id="nodal">Nodes CSV ↓</button></div></header>
+<main>
+<section class="stage">
+<div class="top"><div><small>MODEL SPACE &nbsp; / &nbsp; 3D</small><h1 id="name"></h1><span id="meta"></span></div>
+<button id="reset">Reset view</button></div>
+<canvas aria-label="Drag to orbit the truss. Scroll to zoom. Select a member to inspect." tabindex="0"></canvas>
+<div class="legend"><span id="neg"></span><i></i><span id="pos"></span></div>
+<div class="foot"><span>Drag to orbit · Scroll to zoom · Tap a bar</span><span>Axial stress / MPa</span></div>
+</section>
+<aside>
+<small>ANALYSIS SETUP</small>
+<label for="example">Structure</label>
+<select id="example"><option>Space cantilever</option><option>Four-bar pyramid</option><option>Axial bar</option></select>
+<label for="load">Load multiplier <output id="mult"></output></label>
+<input id="load" type="range" min="-2" max="2" step="0.05" value="1">
+<label for="amp">Deformation scale <output id="zoom"></output></label>
+<input id="amp" type="range" min="0" max="300" value="85">
+<label><input type="checkbox" id="ghost" checked> Overlay original geometry</label>
+<label><input type="checkbox" id="ids"> Show node numbers</label>
+<hr>
+<small>MEMBER INSPECTOR</small>
+<label for="member">Selected member</label>
+<select id="member"></select>
+<div id="detail"></div>
+</aside>
+<section id="metrics"></section>
+<section class="notes"><div id="health" role="status"></div>
+<p>Small-displacement, pin-jointed truss · SI units · Yield screening only. Compression members may buckle before yield. Educational use only.</p></section>
+</main>
+<dialog id="study">
+<form method="dialog"><button style="float:right">Close</button></form>
+<small>DAY 002 · FIXED EXAMPLE</small>
+<h2>Cargo redistribution</h2>
+<p>Eight stations share 40 kN on the five-bay truss. Each starts at 5 kN, with a 0.5 kN minimum and a 14 or 11 kN ceiling. Other loads stay fixed. This study runs separately from the editor.</p>
+<label for="budget">Maximum weight moved <output id="budgetLabel"></output></label>
+<input id="budget" type="range" min="0" max="36" step="0.25" value="12">
+<label for="threshold">Stress screening level <output id="thresholdLabel"></output></label>
+<input id="threshold" type="range" min="5" max="20" step="0.25" value="13">
+<p id="summary" role="status"></p>
+<div id="allocation"></div>
+<p id="limit"></p>
+<div class="actions"><button id="replay">View peak in 3D</button><button id="cross">View threshold in 3D</button><button id="saveStudy">Study JSON ↓</button></div>
+<p>These are static scenarios. The threshold is a user-selected fraction of yield, not a design limit. Replay replaces the current model at 1×.</p>
+</dialog>
+<dialog id="editor"><form method="dialog"><button style="float:right">Cancel</button></form><h2>Edit model</h2>
+<p>Zero-based indices. Nodes [x,y,z] in m. Bars [start,end,material]. Materials use E and yield in Pa, area in m². Fixed [node,axis] with X=0, Y=1, Z=2. Loads [node,Fx,Fy,Fz] in N.</p>
+<textarea aria-label="Model JSON" spellcheck="false"></textarea>
+<div id="error" role="alert"></div><button id="apply">Validate &amp; solve at 1×</button></dialog>
+<script type="module">/** @typedef {{nodes:number[][],bars:number[][],materials:{E:number,area:number,yield:number}[],fixed:number[][],loads:number[][]}} Model */
+const check = (condition, message) => {
+  if (!condition) throw new RangeError(message);
+};
+const finite = Number.isFinite;
+const indexIn = (i, n) => Number.isInteger(i) && i >= 0 && i < n;
+const vector = n => new Float64Array(n);
+const norm = a => Math.hypot(...a);
+const dot = (a,b) => a.reduce((s,x,i) => s + x*b[i], 0);
+
+function validate(m) {
+  for (const [key,min,max] of [
+    ['nodes',2,1000], ['bars',1,8000], ['materials',1,8000],
+    ['loads',0,8000], ['fixed',0,3000]
+  ]) {
+    const list = m?.[key];
+    check(Array.isArray(list) && list.length>=min && list.length<=max,
+          key+' requires '+min+' to '+max+' entries');
+  }
+  const id = i => indexIn(i,m.nodes.length);
+  const tuple = (a,n) => Array.isArray(a) && a.length===n && a.every(finite);
+  m.nodes.forEach((a,i) => check(tuple(a,3) && a.every(x=>Math.abs(x)<=1e8),'Invalid XYZ at node '+i));
+  m.materials.forEach((a,i) => check(a && [a.E,a.area,a.yield].every(v =>
+    finite(v) && v>=1e-16 && v<=1e16),'Invalid E, area or yield at material '+i));
+  m.fixed.forEach(a=>check(tuple(a,2) && id(a[0]) && indexIn(a[1],3),'Invalid restraint [node,axis]'));
+  m.loads.forEach(a=>check(tuple(a,4) && id(a[0]) && a.every(x=>Math.abs(x)<=1e18),'Invalid load [node,Fx,Fy,Fz]'));
+  m.bars.forEach((a,i)=>check(tuple(a,3) && id(a[0]) && id(a[1]) &&
+    indexIn(a[2],m.materials.length),'Invalid connectivity at member '+i));
+}
+
+/** Rank-one representation of T^T k_local T. */
+function element(m,[i,j,t]) {
+  const delta = m.nodes[j].map((x,k)=>x-m.nodes[i][k]);
+  const length = norm(delta);
+  check(length>1e-10,'Zero or very short member '+i+'–'+j);
+  const n = delta.map(v=>v/length);
+  const mat = m.materials[t];
+  return {length,mat, k:mat.E*mat.area/length,
+    b:[...n.map(v=>-v),...n], dof:[3*i,3*i+1,3*i+2,3*j,3*j+1,3*j+2]};
+}
+
+/** @param {Model} m */
+function assemble(m) {
+  validate(m);
+  const size = 3*m.nodes.length;
+  const K = Array.from({length:size},()=>new Map());
+  const F = vector(size);
+  for (const [i,...f] of m.loads) f.forEach((v,k)=>F[3*i+k]+=v);
+  const locked = new Set(m.fixed.map(([i,k])=>3*i+k));
+  const free = K.map((_,i)=>i).filter(i=>!locked.has(i));
+  const elements = m.bars.map(bar=>element(m,bar));
+  for (const {k,b,dof} of elements) {
+    for (let a=0;a<6;a++) for (let c=a;c<6;c++) {
+      const i=dof[a], j=dof[c], v=k*b[a]*b[c];
+      if (!v) continue;
+      const sum=(K[i].get(j)??0)+v;
+      K[i].set(j,sum);
+      if (i!==j) K[j].set(i,sum);
+    }
+  }
+  return {K,F,free,elements};
+}
+
+// Symmetric diagonal equilibration followed by sparse LDLᵀ elimination.
+// Each map stores the active upper row, then the corresponding column of L.
+function factorSolve(system) {
+  return factorize(system)(system.F);
+}
+
+function factorize({K,free}) {
+  const idx = new Map(free.map((v,i)=>[v,i]));
+  const singular = i=>'Singular or nearly singular model near node '+
+    Math.floor(free[i]/3)+' axis '+'XYZ'[free[i]%3]+'. Check bracing and restraints.';
+  const d = free.map((v,i)=>{
+    const a=K[v].get(v);
+    check(a>0,singular(i));
+    return Math.sqrt(a);
+  });
+  const A = free.map((v,i)=>{
+    const row=new Map();
+    for (const [w,val] of K[v]) {
+      const j=idx.get(w);
+      if (j>=i && val) row.set(j,val/d[i]/d[j]);
+    }
+    return row;
+  });
+  const pivots=vector(free.length);
+  let minPivot=1, fill=0, work=0;
+  for (let i=0;i<A.length;i++) {
+    const row=A[i], p=row.get(i);
+    check(p>1e-12 && finite(p),singular(i));
+    minPivot=Math.min(minPivot,p);
+    row.delete(i);
+    fill+=row.size;
+    work+=row.size**2;
+    check(work<=4e7,'Excessive factor fill. Reorder nodes or use a smaller model.');
+    for (const [j,a] of row) {
+      const l=a/p;
+
+      for (const [k,b] of row) if (k>=j) A[j].set(k,(A[j].get(k)??0)-l*b);
+    }
+    pivots[i]=p;
+    for (const [j,a] of row) row.set(j,a/p);
+  }
+  return function substitute(F) {
+    check(F?.length===K.length && F.every(finite),'Invalid right-hand side');
+    const y=free.map((v,i)=>F[v]/d[i]);
+    for (let i=0;i<A.length;i++) {
+      for (const [j,l] of A[i]) y[j]-=l*y[i];
+      y[i]/=pivots[i];
+    }
+    const u=vector(F.length);
+    for (let i=A.length-1;i>=0;i--) {
+      for (const [j,l] of A[i]) y[i]-=l*y[j];
+      u[free[i]]=y[i]/d[i];
+    }
+    return {u,minPivot:free.length?minPivot:null,fill};
+  };
+}
+
+const triples = a=>Array.from({length:a.length/3},(_,i)=>Array.from(a.slice(3*i,3*i+3)));
+/** @param {Model} model @param {number} scale */
+function solve(model, scale=1) {
+  check(finite(scale) && Math.abs(scale)<=1e6,'Invalid load multiplier');
+  const system=assemble(model);
+  const {K,F,free,elements}=system;
+  F.forEach((x,i)=>F[i]=x*scale);
+  const {u,minPivot,fill}=factorSolve(system);
+  const r=vector(F.length);
+  K.forEach((row,i)=>{
+    r[i]=-F[i];
+    for (const [j,v] of row) r[i]+=v*u[j];
+  });
+  const residual=norm(free.map(i=>r[i]));
+  check(finite(residual) && residual<=1e-7*Math.max(norm(F),1e-12),
+    'Large residual. Check conditioning, geometry and units.');
+  free.forEach(i=>r[i]=0);
+  const members=elements.map(({b,dof,length,mat})=>{
+    const strain=dot(b,dof.map(i=>u[i]))/length;
+    const stress=mat.E*strain;
+    const force=stress*mat.area;
+    const fos=stress===0?null:mat.yield/Math.abs(stress);
+    check([strain,stress,force,fos??0].every(finite),'Numerical range exceeded');
+    return {length,strain,stress,force,fos};
+  });
+  const balance=[0,0,0], moment=[0,0,0];
+  model.nodes.forEach((x,i)=>{
+    const f=x.map((_,k)=>F[3*i+k]+r[3*i+k]);
+    for (let k=0;k<3;k++) {
+      const a=(k+1)%3,b=(k+2)%3;
+      balance[k]+=f[k];
+      moment[k]+=x[a]*f[b]-x[b]*f[a];
+    }
+  });
+  const displacement=triples(u), reaction=triples(r);
+  const energy=dot(u,F)/2;
+  check([...r,...u,...balance,...moment,energy].every(finite),'Nonfinite result');
+  return {displacement,reaction,applied:triples(F),members,energy,balance,moment,residual,
+    freeDOF:free.length,minPivot,fill,nnz:K.reduce((n,row)=>n+row.size,0)};
+}
+
+function csv(result) {
+  const rows=[['member','length_m','strain','stress_Pa','axial_N','yield_ratio']];
+  result.members.forEach(({length,strain,stress,force,fos},i)=>rows.push([i,length,strain,stress,force,fos]));
+  return rows.map(a=>a.join(',')).join('\r\n')+'\r\n';
+}
+function nodeCSV(result) {
+  const rows=[['node','ux_m','uy_m','uz_m','Rx_N','Ry_N','Rz_N','Fx_N','Fy_N','Fz_N']];
+  result.displacement.forEach((u,i)=>rows.push([i,...u,...result.reaction[i],...result.applied[i]]));
+  return rows.map(a=>a.join(',')).join('\r\n')+'\r\n';
+}
+
+const steel = {E:200e9,area:0.001,yield:250e6};
+const clamp = i=>[0,1,2].map(k=>[i,k]);
+function bridge(n=5) {
+  const nodes=[],bars=[];
+  const add=(i,j,t=0)=>bars.push([i,j,t]);
+  for (let h=0;h<=n;h++) {
+    const i=4*h;
+    for(const [y,z] of [[-1,0],[1,0],[1,2],[-1,2]]) nodes.push([2*h,y,z]);
+    for(let k=0;k<4;k++) {
+      const j=(k+1)%4;
+      add(i+k,i+j,1);
+      if(h) {
+        add(i+k-4,i+k);
+        add(i+k-4,i+j,1);
+        add(i+j-4,i+k,1);
+      }
+    }
+    add(i,i+2,1);
+  }
+  return {nodes,bars,materials:[{...steel,area:0.002},{...steel}],fixed:[0,1,2,3].flatMap(clamp),
+    loads:[[4*n,0,0,-18000],[4*n+1,0,0,-12000]]};
+}
+function pyramid() {
+  return {nodes:[[-1,-1,0],[1,-1,0],[1,1,0],[-1,1,0],[0,0,2]],
+    bars:[0,1,2,3].map(i=>[i,4,0]),materials:[{...steel}],
+    fixed:[0,1,2,3].flatMap(clamp),loads:[[4,0,0,-60000]]};
+}
+function bar() {
+  return {nodes:[[0,0,0],[2,0,0]],bars:[[0,1,0]],materials:[{...steel}],
+    fixed:[...clamp(0),[1,1],[1,2]],loads:[[1,10000,0,0]]};
+}
+function chain(n) {
+  const m=bar();
+  m.nodes=Array.from({length:n+1},(_,i)=>[2*i/n,0,0]);
+  m.fixed=[[0,0],...m.nodes.flatMap((_,i)=>[[i,1],[i,2]])];
+  m.bars=m.nodes.slice(1).map((_,i)=>[i,i+1,0]);
+  m.loads[0][0]=n;
+  return m;
+}
+
+
+
+
+/** @typedef {{node:number,min:number,weight:number,max:number}} Station */
+function cargoExample() {
+  const model=bridge();
+  model.loads=[[22,2000,1200,0]];
+  const stations=[8,9,12,13,16,17,20,21].map((node,i)=>({
+    node,min:500,weight:5000,max:i%2?11000:14000
+  }));
+  return {model,stations,budget:12000,fraction:0.13};
+}
+
+function requireCargo(test,message) {
+  if (!test) throw new RangeError(message);
+}
+
+/** Construct a conventional FEM input. Positive cargo acts along negative Z. */
+function loaded(model,stations,weights) {
+  return {...model,loads:[...model.loads,...stations.map(({node},i)=>[node,0,0,-weights[i]])]};
+}
+
+// Traverse the piecewise linear optimum for one signed objective.
+// Donors are exhausted in increasing order, receivers in decreasing order.
+function extreme(start,coeff,stations,budget,threshold) {
+  const order=stations.map((_,i)=>i).sort((a,b)=>coeff[a]-coeff[b] || a-b);
+  const weights=stations.map(s=>s.weight);
+  let lo=0,hi=order.length-1,moved=0,value=start;
+  let crossing=start>=threshold?{moved,weights:weights.slice()}:null;
+  let capped=null;
+  while(lo<hi){
+    const a=order[lo], b=order[hi], gain=coeff[b]-coeff[a];
+    if(gain<=0)break;
+    const supply=weights[a]-stations[a].min, room=stations[b].max-weights[b];
+    const step=Math.min(supply,room);
+    function at(amount) {
+      const w=weights.slice();
+      w[a]-=amount;
+      w[b]+=amount;
+      return {moved:moved+amount,weights:w,value:value+gain*amount};
+    }
+    if(!capped && moved+step>=budget)capped=at(Math.max(0,budget-moved));
+    if(!crossing && value+gain*step>=threshold){
+      crossing=at(Math.min(step,Math.max(0,(threshold-value)/gain)));
+    }
+    if(crossing && capped)break;
+    value+=gain*step;
+    moved+=step;
+    weights[a]-=step;
+    weights[b]+=step;
+    if(supply<=room)lo++;
+    if(room<=supply)hi--;
+  }
+  return {limit:capped??{moved,weights,value},crossing};
+}
+
+/** @param {{model:object,stations:Station[],budget:number,fraction:number}} input */
+function envelope({model,stations,budget,fraction}) {
+  requireCargo(Array.isArray(stations)&&stations.length>=2&&stations.length<=64,'Choose 2–64 stations');
+  requireCargo(Number.isFinite(budget)&&budget>=0&&budget<=1e12,'Invalid transfer budget');
+  requireCargo(Number.isFinite(fraction)&&fraction>0&&fraction<=1,'Invalid yield fraction');
+  const system=assemble(model);
+  requireCargo(model.loads.length+stations.length<=8000,'Too many loads for replay');
+  const used=new Set();
+  for(const s of stations){
+    requireCargo(s && Number.isInteger(s.node)&&s.node>=0&&s.node<model.nodes.length&&
+      !used.has(s.node),'Invalid or duplicate station');
+    used.add(s.node);
+    requireCargo([s.min,s.weight,s.max].every(Number.isFinite)&&0<=s.min&&s.min<=s.weight&&
+      s.weight<=s.max&&s.max<=1e10,'Invalid cargo bounds');
+  }
+  const apply=factorize(system);
+  const {F,elements}=system;
+  function stresses(rhs) {
+    const {u}=apply(rhs);
+    return elements.map(({mat,b,dof,length})=>{
+      const stress=mat.E*b.reduce((sum,x,j)=>sum+x*u[dof[j]],0)/length;
+      requireCargo(Number.isFinite(stress),'Nonfinite influence');
+      return stress;
+    });
+  }
+  const fixed=stresses(F);
+  const columns=stations.map(({node})=>{
+    const unit=new Float64Array(F.length);
+    unit[3*node+2]=-1;
+    return stresses(unit);
+  });
+  let peak=null,first=null;
+  const ranges=elements.map(({mat},member)=>{
+    const c=columns.map(col=>col[member]);
+    const nominal=c.reduce((v,x,i)=>v+x*stations[i].weight,fixed[member]);
+    const row={member,nominal};
+    for(const sign of [-1,1]){
+      const {limit,crossing}=extreme(sign*nominal,c.map(x=>sign*x),stations,budget,fraction*mat.yield);
+      const ratio=limit.value/mat.yield;
+      row[sign===1?'max':'min']=sign*limit.value;
+      if(!peak||ratio>peak.ratio)peak={member,sign,ratio,stress:sign*limit.value,
+        weights:limit.weights,moved:limit.moved};
+      if(crossing && (!first||crossing.moved<first.moved)){
+        first={member,sign,moved:crossing.moved,weights:crossing.weights};
+      }
+    }
+    return row;
+  });
+  // Rebuild and solve independently of the influence prediction for each critical allocation.
+  for(const witness of [peak,first].filter(Boolean)){
+    const replay=solve(loaded(model,stations,witness.weights));
+    const stress=replay.members[witness.member].stress;
+    const target=elements[witness.member].mat.yield*fraction;
+    const predicted=witness===peak?peak.stress:
+      witness.moved===0?ranges[witness.member].nominal:witness.sign*target;
+    requireCargo(Math.abs(stress-predicted)<=1e-3+1e-7*Math.abs(predicted),'Replay disagreement');
+    witness.replayStress=stress;
+    witness.residual=replay.residual;
+  }
+  return {ranges,peak,first};
+}
+
+// Orthographic orbit camera. Only the drawn geometry uses the amplification.
+function viewer(canvas,select) {
+  const ctx=canvas.getContext('2d');
+  let yaw,pitch,zoom,state,drag,edges;
+  function reset(){yaw=0.51;pitch=0.43;zoom=1;}
+  function draw(s=state){
+    if(!s)return;
+    state=s;
+    const {model:m,result:r,amp,i:chosen,ghost,ids}=s;
+    const w=canvas.clientWidth,h=canvas.clientHeight,q=window.devicePixelRatio||1;
+    canvas.width=w*q;canvas.height=h*q;ctx.scale(q,q);
+    const c=Math.cos(yaw),d=Math.sin(yaw),p=Math.sin(pitch),t=Math.cos(pitch);
+    function rotate([x,y,z]){
+      const a=d*x-c*y;
+      return [c*x+d*y,p*a-t*z,t*a+p*z];
+    }
+    const base=m.nodes.map(rotate);
+    const moved=m.nodes.map((v,j)=>rotate(v.map((x,k)=>x+amp*r.displacement[j][k])));
+    const points=base.concat(moved);
+    const bounds=k=>[Math.min(...points.map(v=>v[k])),Math.max(...points.map(v=>v[k]))];
+    const [l,u]=bounds(0),[a,b]=bounds(1);
+    const scale=zoom*Math.min((w-80)/Math.max(1e-12,u-l),(h-220)/Math.max(1e-12,b-a));
+    const project=([x,y,z])=>[w/2+scale*(x-(l+u)/2),h/2+10+scale*(y-(a+b)/2),z];
+    const pos=moved.map(project),orig=base.map(project);
+    function line([x,y],[X,Y],color,width){
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X,Y);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
+    }
+    function circle([x,y],size,color){
+      ctx.beginPath();ctx.arc(x,y,size,0,2*Math.PI);ctx.fillStyle=color;ctx.fill();
+    }
+    for(let x=8;x<w;x+=24) for(let y=8;y<h;y+=24) circle([x,y],0.75,'#98bfd327');
+    const peak=Math.max(...r.members.map(e=>Math.abs(e.stress)))||1;
+    function color(stress){
+      const end=stress<0?[56,154,255]:[255,130,84];
+      return 'rgb('+[219,229,236].map((x,k)=>Math.round(x+Math.abs(stress)/peak*(end[k]-x))).join(',')+')';
+    }
+    if(ghost){
+      ctx.setLineDash([4,5]);
+      m.bars.forEach(([i,j])=>line(orig[i],orig[j],'#a5bec488',1.3));
+      ctx.setLineDash([]);
+    }
+    edges=m.bars.map(([i,j],k)=>({x:pos[i],y:pos[j],k})).sort((a,b)=>a.x[2]+a.y[2]-b.x[2]-b.y[2]);
+    ctx.lineCap='round';
+    for(const {x,y,k} of edges){
+      line(x,y,k===chosen?'#fcd969':'#0b1726',k===chosen?8:5);
+      line(x,y,color(r.members[k].stress),k===chosen?4:w<600?2:3.5);
+    }
+    ctx.font='12px monospace';
+    const fixed=new Set(m.fixed.map(x=>x[0]));
+    pos.forEach(([x,y],j)=>{
+      if(fixed.has(j))ctx.strokeStyle='#65ecd3',ctx.lineWidth=2,ctx.strokeRect(x-6,y-6,12,12);
+      circle([x,y],4.5,'#0b2135');circle([x,y],2.7,'white');
+      if(ids){ctx.fillStyle='#fff';ctx.fillText(j,x+7,y-7);}
+      const [dx,dy]=rotate(r.applied[j]),len=Math.hypot(dx,dy);
+      if(len){
+        const X=dx/len,Y=dy/len;
+        const end=[x+X*36,y+Y*36];
+        line([x,y],end,'#ffdc64',2);
+        for(const sign of [-1,1])line(end,[x+X*28+sign*Y*4,y+Y*28-sign*X*4],'#ffdc64',2);
+      }
+    });
+    const center=[45,h-111];
+    ['X','Y','Z'].forEach((axis,k)=>{
+      const [x,y]=rotate([0,1,2].map(j=>+(j===k)));
+      const col=['#ff906b','#5ae4b2','#7fc1ff'][k];
+      line(center,[center[0]+x*22,center[1]+y*22],col,1.6);
+      ctx.fillStyle=col;ctx.fillText(axis,center[0]+x*32-3,center[1]+y*32+4);
+    });
+  }
+  canvas.onpointerdown=e=>{
+    canvas.setPointerCapture(e.pointerId);
+    drag={x:e.clientX,y:e.clientY,yaw,pitch};
+  };
+  canvas.onpointermove=e=>{
+    if(!drag)return;
+    yaw=drag.yaw+(e.clientX-drag.x)*.008;
+    pitch=Math.max(-1.57,Math.min(1.57,drag.pitch+(e.clientY-drag.y)*.008));
+    draw();
+  };
+  canvas.onpointercancel=()=>drag=null;
+  canvas.onpointerup=e=>{
+    if(!drag)return;
+    const click=Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5;
+    drag=null;
+    if(!click)return;
+    let best=12,index=-1;
+    for(const {x:[x,y],y:[X,Y],k} of edges){
+      const u=X-x,v=Y-y,a=e.offsetX-x,b=e.offsetY-y;
+      const s=Math.min(1,Math.max(0,(u*a+v*b)/(u*u+v*v||1)));
+      const dist=Math.hypot(a-u*s,b-v*s);
+      if(dist<=best){best=dist;index=k;}
+    }
+    if(index>=0)select(index);
+  };
+  canvas.onwheel=e=>{e.preventDefault();zoom=Math.min(5,Math.max(.35,zoom*Math.exp(-e.deltaY*.001)));draw();};
+  new ResizeObserver(()=>draw()).observe(canvas);
+  return {draw,reset};
+}
+
+
+
+
+
+
+const el=id=>document.getElementById(id);
+const canvas=document.querySelector('canvas'), editor=el('editor');
+const field=document.querySelector('textarea');
+const view=viewer(canvas,i=>{el('member').value=String(i);refresh();});
+let model, result, multiplier;
+const fmt=x=>x===null?'∞':x===0?'0':Math.abs(x)<0.001||Math.abs(x)>=10000?x.toExponential(2):Number(x.toPrecision(5));
+function loadModel(m,title) {
+  const candidate=solve(m);
+  model=m; result=candidate;
+  el('load').value=multiplier=1;
+  el('name').textContent=title;
+  el('meta').textContent=m.nodes.length+' nodes · '+m.bars.length+' bars · '+result.freeDOF+' free DOF';
+  const critical=result.members.reduce((a,e,i)=>Math.abs(e.stress)>Math.abs(result.members[a].stress)?i:a,0);
+  el('member').replaceChildren(...m.bars.map(([i,j],k)=>new Option('M'+k+'   /   Node '+i+' → '+j,k)));
+  el('member').selectedIndex=critical;
+  view.reset();
+  refresh();
+}
+function refresh(){
+  const i=Number(el('member').value),e=result.members[i];
+  const peak=Math.max(...result.members.map(m=>Math.abs(m.stress)))/1e6;
+  const min=Math.min(...result.members.map(m=>m.fos??Infinity));
+  const disp=Math.max(...result.displacement.map(v=>Math.hypot(...v)))*1000;
+  const amp=Number(el('amp').value);
+  el('mult').textContent=multiplier.toFixed(2)+'×';
+  el('zoom').textContent=amp+'×';
+  el('detail').innerHTML=[['Stress',e.stress/1e6,'MPa'],['Strain',e.strain*1e6,'με'],
+    ['Axial force',e.force/1000,'kN'],['Yield factor',e.fos,'']].map(([s,v,u])=>
+      '<div class="pair">'+s+'<strong>'+fmt(v)+' '+u+'</strong></div>').join('');
+  el('metrics').innerHTML=[['Peak displacement',disp,'mm'],['Peak |stress|',peak,'MPa'],
+    ['Min. yield factor',Number.isFinite(min)?min:null,''],['Strain energy',result.energy,'J']].map(([s,v,u])=>
+      '<div><small>'+s.toUpperCase()+'</small><strong>'+fmt(v)+'</strong> <em>'+u+'</em></div>').join('');
+  el('health').textContent=(min<1?'Yield limit exceeded · ':'')+'Solved · Free residual '+
+    result.residual.toExponential(2)+' N · Force imbalance '+Math.hypot(...result.balance).toExponential(2)+' N';
+  el('neg').textContent='−'+fmt(peak)+' C';
+  el('pos').textContent='T +'+fmt(peak);
+  view.draw({model,result,amp,i,ghost:el('ghost').checked,ids:el('ids').checked});
+}
+function selectExample(){
+  const menu=el('example');
+  if(menu.selectedIndex<0)return;
+  loadModel([bridge,pyramid,bar][menu.selectedIndex](),menu.selectedOptions[0].textContent);
+}
+el('example').onchange=selectExample;
+el('load').oninput=()=>{
+  try {
+    const s=Number(el('load').value);
+    result=solve(model,s);multiplier=s;refresh();
+  } catch(err){el('load').value=multiplier;el('health').textContent=err.message;}
+};
+for(const id of ['amp','ids','ghost','member']) el(id).oninput=refresh;
+el('reset').onclick=()=>{view.reset();refresh();};
+el('edit').onclick=()=>{
+  field.value=JSON.stringify(model,null,2).replace(/\[\s*([0-9eE+.,\-\s]+)\]/g,(_,a)=>'['+a.replace(/\s/g,'')+']');
+  el('error').textContent='';editor.showModal();
+};
+el('apply').onclick=()=>{
+  try{
+    const input=JSON.parse(field.value);
+    loadModel(input?.model??input,'Custom truss');el('example').selectedIndex=-1;
+    editor.close();
+  }catch(err){el('error').textContent=err.message;}
+};
+function download(name,data,type){
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([data],{type}));
+  link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+}
+el('json').onclick=()=>download('analysis.json',JSON.stringify({model,multiplier,result},null,2),'application/json');
+el('csv').onclick=()=>download('members.csv',csv(result),'text/csv');
+el('nodal').onclick=()=>download('nodes.csv',nodeCSV(result),'text/csv');
+selectExample();
+
+let study;
+function computeStudy(){
+  const input=cargoExample();
+  input.budget=Number(el('budget').value)*1000;
+  input.fraction=Number(el('threshold').value)/100;
+  el('budgetLabel').textContent=input.budget/1000+' kN';
+  el('thresholdLabel').textContent=el('threshold').value+'% of yield';
+  try{
+    const output=envelope(input);
+    const {peak,first}=output;
+    study={input,...output};
+    el('summary').textContent='Peak utilization '+(100*peak.ratio).toFixed(2)+'% · M'+peak.member+
+      ' at '+(peak.stress/1e6).toFixed(3)+' MPa · '+(peak.moved/1000).toFixed(2)+' kN moved';
+    el('allocation').innerHTML=peak.weights.map((w,i)=>{
+      const s=input.stations[i];
+      return '<div>Node '+s.node+' · '+(w/1000).toFixed(2)+' kN<meter max="'+s.max+'" value="'+w+'"></meter></div>';
+    }).join('');
+    el('limit').textContent=first?'Across all budgets, the first threshold occurs at '+
+      (first.moved/1000).toFixed(4)+' kN moved (M'+first.member+'). '+
+      (first.moved<=input.budget?'Within budget.':'Beyond the current budget.'):'Threshold unreachable under these station bounds.';
+    el('cross').disabled=!first;
+    el('replay').disabled=el('saveStudy').disabled=false;
+  }catch(err){
+    study=null;
+    el('summary').textContent=err.message;
+    el('allocation').innerHTML=el('limit').textContent='';
+    el('cross').disabled=el('replay').disabled=el('saveStudy').disabled=true;
+  }
+}
+el('cargo').onclick=()=>{computeStudy();el('study').showModal();};
+el('budget').oninput=el('threshold').oninput=computeStudy;
+function replayCargo(key){
+  const w=study[key],{model,stations}=study.input;
+  loadModel(loaded(model,stations,w.weights),key==='peak'?'Cargo · peak allocation':'Cargo · threshold allocation');
+  el('example').selectedIndex=-1;
+  el('member').value=String(w.member);
+  refresh();
+  el('study').close();
+}
+el('replay').onclick=()=>replayCargo('peak');
+el('cross').onclick=()=>replayCargo('first');
+el('saveStudy').onclick=()=>download('cargo.json',JSON.stringify(study,null,2),'application/json');
+if (typeof location !== 'undefined' && location.hash === '#cargo') el('cargo').click();
+</script>
+</html>

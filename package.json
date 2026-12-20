@@ -1,0 +1,14 @@
+{
+  "name": "truss-cargo-optimizer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Day 002 — conserved cargo redistribution and 3D stress replay",
+  "type": "module",
+  "engines": {"node": ">=22"},
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build": "node scripts/build.js",
+    "bench": "node benchmarks/run.js",
+    "solve": "node src/cli.js"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "node": "v24.24.0",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "platform": "linux",
+  "warmups": 10,
+  "repetitions": 31,
+  "rhs": 9,
+  "refactor": {
+    "median_ms": 3.2173209999999983,
+    "min_ms": 2.5675430000000006,
+    "max_ms": 5.487195000000014,
+    "peak_RSS_KiB": 67212
+  },
+  "reuse": {
+    "median_ms": 1.0103600000000057,
+    "min_ms": 0.7689869999999956,
+    "max_ms": 5.811093,
+    "peak_RSS_KiB": 61760
+  },
+  "workflow": {
+    "median_ms": 3.43981500000001,
+    "min_ms": 2.1057779999999866,
+    "max_ms": 7.8597050000000195,
+    "peak_RSS_KiB": 79768
+  }
+}
